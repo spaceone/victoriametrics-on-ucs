@@ -1,0 +1,59 @@
+#!/usr/bin/python3
+import argparse
+import os
+import stat
+import subprocess
+import tempfile
+from pathlib import Path
+
+import yaml
+from univention.config_registry import ucr
+
+parser = argparse.ArgumentParser()
+parser.add_argument('command', choices=['install', 'remove', 'status'])
+args = parser.parse_args()
+
+folder = Path('/var/lib/univention-appcenter/apps/admin-dashboard/data/provisioning/datasources')
+path = folder / 'victoriametrics.yaml'
+if args.command == 'status':
+    print('Provisioning file present:', path.exists())
+    raise SystemExit(0)
+
+container = ucr.get('appcenter/apps/admin-dashboard/container')
+if not container or not folder.is_dir():
+    raise SystemExit('Grafana app not installed locally')
+
+name = ucr['victoriametrics/grafana/datasource-name']
+uid = ucr['victoriametrics/grafana/datasource-uid']
+if args.command == 'install':
+    host = ucr['hostname'] + '.' + ucr['domainname']
+    password = Path('/var/lib/victoriametrics-ucs/credentials/grafana-reader').read_text()
+    data = {
+        'apiVersion': 1,
+        'datasources': [
+            {
+                'name': name,
+                'uid': uid,
+                'type': 'prometheus',
+                'access': 'proxy',
+                'url': f'https://{host}/metrics-victoriametrics/',
+                'basicAuth': True,
+                'basicAuthUser': 'grafana-reader',
+                'secureJsonData': {'basicAuthPassword': password},
+                'isDefault': False,
+                'editable': False,
+                'prune': True,
+            }
+        ],
+    }
+else:
+    data = {'apiVersion': 1, 'deleteDatasources': [{'name': name, 'orgId': 1}]}
+
+owner = (folder / 'univention.yaml').stat()
+with tempfile.NamedTemporaryFile(mode='w', dir=folder, delete=False) as f:
+    yaml.safe_dump(data, f)
+    os.fchown(f.fileno(), owner.st_uid, owner.st_gid)
+    os.fchmod(f.fileno(), stat.S_IMODE(owner.st_mode))
+
+os.replace(f.name, path)
+subprocess.run(['docker', 'restart', container], check=True)

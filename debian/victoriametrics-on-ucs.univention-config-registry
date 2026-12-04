@@ -1,0 +1,15 @@
+Type: file
+File: opt/victoriametrics-ucs/compose.yaml
+Variables: ^victoriametrics/.*
+Mode: 0644
+
+Type: file
+File: etc/victoriametrics-ucs/scrape.yaml
+Variables: ^victoriametrics/agent/.*
+Variables: ^hostname$
+Mode: 0644
+
+Type: file
+File: etc/apache2/conf-available/victoriametrics-ucs.conf
+Variables: ^victoriametrics/(apache/.*|auth/port)$
+Mode: 0644

@@ -1,0 +1,174 @@
+#!/usr/bin/python3
+import argparse
+import json
+import os
+import subprocess as sp
+import tempfile
+from pathlib import Path
+from urllib.request import urlopen
+
+import yaml
+from univention.config_registry import ucr
+
+root = Path('/var/lib/univention-appcenter/apps/prometheus')
+conf = root / 'conf/prometheus.yml'
+custom = root / 'conf/custom-prometheus.yml'
+state = Path('/var/lib/victoriametrics-ucs/migration')
+secret = state.parent / 'credentials/prometheus-writer'
+container = ucr.get('appcenter/apps/prometheus/container')
+vm = 'http://127.0.0.1:' + str(ucr.get_int('victoriametrics/server/port', 8428))
+
+
+def run(*args):
+    sp.run(args, check=True)
+
+
+def atomic(path, content, owner=None):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+        f.write(content.encode())
+        os.fchmod(f.fileno(), 0o600)
+        if owner:
+            os.fchown(f.fileno(), owner.st_uid, owner.st_gid)
+    os.replace(f.name, path)
+
+
+def reload_config():
+    run('docker', 'exec', container, 'promtool', 'check', 'config', '/etc/prometheus/prometheus.yml')
+    run('docker', 'kill', '--signal=HUP', container)
+
+
+def remote_write(enable):
+    original = conf.read_text()
+    cfg = yaml.safe_load(original)
+    if 'scrape_config_files' in cfg:
+        raise SystemExit('Patched Prometheus app: custom-prometheus.yml cannot contain remote_write. Configure remote write upstream.')
+
+    old = custom.read_text() if custom.exists() else ''
+    extra = yaml.safe_load(old) or {}
+    if not isinstance(extra, dict):
+        raise SystemExit('Unsupported custom configuration')
+
+    marker = '# victoriametrics-on-ucs managed remote_write\n'
+    if enable:
+        if marker in old:
+            raise SystemExit('Remote write already configured; inspect status')
+
+        if 'remote_write' in cfg or 'remote_write' in extra:
+            raise SystemExit('Existing remote_write: merge manually')
+
+        host = ucr['hostname'] + '.' + ucr['domainname']
+        fragment = marker + yaml.safe_dump(
+            {
+                'remote_write': [
+                    {
+                        'url': f'https://{host}/metrics-victoriametrics/api/v1/write',
+                        'basic_auth': {'username': 'prometheus-writer', 'password_file': '/etc/prometheus/victoriametrics.secret'},
+                        'tls_config': {'ca_file': '/etc/ssl/certs/ca-certificates.crt'},
+                    }
+                ]
+            }
+        )
+        atomic(custom.parent / 'victoriametrics.secret', secret.read_text(), conf.stat())
+        new = old.rstrip() + '\n' + fragment
+        generated = original.rstrip() + '\n' + fragment
+    else:
+        if marker not in old or marker not in original:
+            raise SystemExit('Managed configuration not found; inspect manually')
+
+        fragment = old[old.index(marker) :]
+        if not original.endswith(fragment):
+            raise SystemExit('Generated configuration changed; refusing removal')
+
+        new = old[: old.index(marker)]
+        generated = original[: -len(fragment)]
+    owner = conf.stat()
+    try:
+        atomic(custom, new, owner)
+        atomic(conf, generated, owner)
+        reload_config()
+    except BaseException:
+        atomic(custom, old, owner)
+        atomic(conf, original, owner)
+        reload_config()
+        raise
+
+
+def snapshot():
+    # Admin API must be enabled temporarily by the administrator, with proxy access blocked.
+    pid = sp.check_output(['docker', 'inspect', '-f', '{{.State.Pid}}', container], text=True).strip()
+    if not pid.isdigit() or int(pid) <= 0:
+        raise SystemExit('Prometheus is not running')
+
+    result = sp.check_output(
+        [
+            'nsenter',
+            '-t',
+            pid,
+            '-n',
+            'curl',
+            '--fail',
+            '--silent',
+            '--show-error',
+            '-X',
+            'POST',
+            'http://127.0.0.1:9090/metrics-prometheus/api/v1/admin/tsdb/snapshot?skip_head=false',
+        ]
+    )
+    data = json.loads(result)
+    if data['status'] != 'success':
+        raise SystemExit('Snapshot failed')
+
+    path = root / 'data/data/snapshots' / data['data']['name']
+    if not path.is_dir():
+        raise SystemExit('Snapshot not visible on host')
+
+    atomic(state / 'snapshot', str(path))
+    print(path)
+
+
+def import_data(path):
+    path = path.resolve(strict=True)
+    if not path.is_dir():
+        raise SystemExit('Snapshot must be a directory')
+
+    if ucr.get_int('victoriametrics/server/retention', 12) < 1:
+        raise SystemExit('Invalid retention; check snapshot age before importing')
+
+    run(
+        'docker',
+        'run',
+        '--rm',
+        '-t',
+        '--network=host',
+        '-v',
+        f'{path}:/snapshot:rw',
+        'victoriametrics/vmctl:' + ucr['victoriametrics/tools/version'],
+        'prometheus',
+        '--prom-snapshot=/snapshot',
+        '--vm-addr=' + vm,
+        # '--silent',
+        '-s',
+    )
+
+
+parser = argparse.ArgumentParser()
+parser.add_argument('command', choices=['status', 'enable-remote-write', 'disable-remote-write', 'snapshot', 'import', 'verify'])
+parser.add_argument('--snapshot', type=Path)
+args = parser.parse_args()
+
+if args.command == 'enable-remote-write':
+    remote_write(True)
+elif args.command == 'disable-remote-write':
+    remote_write(False)
+elif args.command == 'snapshot':
+    snapshot()
+elif args.command == 'import':
+    import_data(args.snapshot or Path((state / 'snapshot').read_text()))
+elif args.command == 'verify':
+    # Smoke test only; full historical equivalence must be checked separately.
+    with urlopen(vm + '/api/v1/label/__name__/values', timeout=60) as response:
+        names = json.load(response)['data']
+    print(f'VictoriaMetrics returned {len(names)} metric names in its default query window')
+else:
+    print('Remote write managed:', custom.exists() and '# victoriametrics-on-ucs managed remote_write' in custom.read_text())
+    print('Snapshot:', (state / 'snapshot').read_text() if (state / 'snapshot').exists() else 'none')

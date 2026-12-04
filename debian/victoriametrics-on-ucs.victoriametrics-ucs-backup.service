@@ -1,0 +1,5 @@
+[Unit]
+Description=VictoriaMetrics backup
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/victoriametrics-ucs-backup

@@ -1,0 +1,9 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@ --with ucr,univention-join
+
+override_dh_installsystemd:
+	dh_installsystemd --name=victoriametrics-ucs --no-start --no-stop-on-upgrade
+	dh_installsystemd --name=victoriametrics-ucs-agent --no-start --no-stop-on-upgrade
+	dh_installsystemd --name=victoriametrics-ucs-backup --no-start --no-enable --no-stop-on-upgrade

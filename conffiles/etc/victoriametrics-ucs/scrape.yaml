@@ -1,0 +1,22 @@
+# @!@
+import yaml
+
+jobs = []
+if configRegistry.is_true('victoriametrics/agent/discovery/ldap', True):
+    jobs.append({
+        'job_name': 'univention',
+        'scrape_interval': configRegistry.get('victoriametrics/agent/scrape-interval', '1m'),
+        'honor_labels': True,
+        'file_sd_configs': [{'files': ['/targets/ucs.json']}],
+        'scheme': 'https',
+        'tls_config': {'ca_file': '/etc/ssl/certs/ca-certificates.crt'},
+        'basic_auth': {'username': configRegistry.get('hostname') + '$', 'password_file': '/credentials/machine.secret'},
+        'relabel_configs': [
+            {'source_labels': ['__address__'], 'regex': r'([^\.]+)\..*', 'target_label': '__metrics_path__', 'replacement': '/$1/metrics/'},
+            {'source_labels': ['__address__'], 'regex': r'[^\.]+\.(.*)', 'target_label': '__address__', 'replacement': '$1'},
+            {'source_labels': ['__address__'], 'target_label': 'instance'},
+        ],
+    })
+print('')
+print(yaml.safe_dump({'scrape_configs': jobs}, sort_keys=False))
+# @!@

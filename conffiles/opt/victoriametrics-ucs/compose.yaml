@@ -1,0 +1,35 @@
+# @!@
+import yaml
+
+v = configRegistry.get
+i = configRegistry.get_int
+prefix = 'victoriametrics/'
+base = '/var/lib/victoriametrics-ucs'
+services = {
+    'victoriametrics': {
+        'image': v(prefix + 'server/image'),
+        'command': ['-storageDataPath=/storage', f'-retentionPeriod={i(prefix + "server/retention", 12)}', '-dedup.minScrapeInterval=' + v(prefix + 'server/dedup-interval', '1ms')],
+        'ports': [f'127.0.0.1:{i(prefix + "server/port", 8428)}:8428'],
+        'volumes': [v(prefix + 'server/storage-path', base + '/data') + ':/storage'],
+    },
+    'vmauth': {
+        'image': v(prefix + 'auth/image'),
+        'command': ['-auth.config=/config/auth.yaml'],
+        'ports': [f'127.0.0.1:{i(prefix + "auth/port", 8427)}:8427'],
+        'volumes': [base + '/credentials:/config:ro'],
+    },
+    'vmagent': {
+        'image': v(prefix + 'agent/image'),
+        'command': ['-promscrape.config=/config/scrape.yaml', '-remoteWrite.url=' + v(prefix + 'agent/remote-write-url'), '-remoteWrite.tmpDataPath=/queue', '-remoteWrite.maxDiskUsagePerURL=' + v(prefix + 'agent/queue-max-size')],
+        'ports': [f'127.0.0.1:{i(prefix + "agent/port", 8429)}:8429'],
+        'volumes': [base + '/config:/config:ro', base + '/credentials:/credentials:ro', '/etc/victoriametrics-ucs/targets.d:/targets:ro', '/etc/ssl/certs:/etc/ssl/certs:ro', v(prefix + 'agent/queue-path', base + '/queue') + ':/queue'],
+    },
+}
+for service in services.values():
+    service['restart'] = 'no'
+    service['user'] = '0:0'
+
+
+print('')
+print(yaml.safe_dump({'version': '3.8', 'services': services}, sort_keys=False))
+# @!@

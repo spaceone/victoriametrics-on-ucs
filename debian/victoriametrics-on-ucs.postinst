@@ -1,0 +1,33 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = configure ]; then
+    ucr set \
+        'victoriametrics/server/enabled?yes' \
+        'victoriametrics/server/image?victoriametrics/victoria-metrics:v1.120.0' \
+        'victoriametrics/server/port?8428' \
+        'victoriametrics/server/retention?12' \
+        'victoriametrics/server/storage-path?/var/lib/victoriametrics-ucs/data' \
+        'victoriametrics/server/dedup-interval?1ms' \
+        'victoriametrics/agent/enabled?no' \
+        'victoriametrics/agent/image?victoriametrics/vmagent:v1.120.0' \
+        'victoriametrics/agent/port?8429' \
+        'victoriametrics/agent/scrape-interval?1m' \
+        'victoriametrics/agent/remote-write-url?http://victoriametrics:8428/api/v1/write' \
+        'victoriametrics/agent/discovery/ldap?yes' \
+        'victoriametrics/agent/queue-path?/var/lib/victoriametrics-ucs/queue' \
+        'victoriametrics/agent/queue-max-size?10GB' \
+        'victoriametrics/auth/image?victoriametrics/vmauth:v1.120.0' \
+        'victoriametrics/auth/port?8427' \
+        'victoriametrics/apache/enabled?yes' \
+        'victoriametrics/grafana/enabled?no' \
+        'victoriametrics/grafana/datasource-name?VictoriaMetrics' \
+        'victoriametrics/grafana/datasource-uid?victoriametrics' \
+        'victoriametrics/backup/enabled?no' \
+        'victoriametrics/backup/destination?/var/univention-backup/victoriametrics' \
+        'victoriametrics/tools/version?v1.120.0'
+    /usr/sbin/victoriametrics-ucs-apply --prepare-only
+fi
+
+#DEBHELPER#
+exit 0

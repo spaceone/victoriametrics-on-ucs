@@ -1,0 +1,5 @@
+#!/bin/sh
+set -e
+# Preserve data, credentials and local configuration.
+#DEBHELPER#
+exit 0

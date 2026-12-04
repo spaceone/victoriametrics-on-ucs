@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+
+[ "${1:-}" = --confirm-replace ] || { echo 'Use --confirm-replace to replace stopped database storage' >&2; exit 1; }
+if systemctl is-active --quiet victoriametrics-ucs.service; then
+    echo 'Stop victoriametrics-ucs.service first' >&2; exit 1
+fi
+
+if [ -n "$(docker ps -q --filter label=com.docker.compose.project=victoriametrics-ucs --filter label=com.docker.compose.service=victoriametrics)" ]; then
+    echo "Database container still running" >&2; exit 1
+fi
+
+storage=$(ucr get victoriametrics/server/storage-path)
+destination=$(ucr get victoriametrics/backup/destination)
+version=$(ucr get victoriametrics/tools/version)
+[ -d "$storage" ] && [ -d "$destination" ]
+
+exec flock /var/lib/victoriametrics-ucs/backup.lock docker run --rm \
+    -v "$storage:/storage" -v "$destination:/backup:ro" \
+    "victoriametrics/vmrestore:$version" -storageDataPath=/storage -src=fs:///backup

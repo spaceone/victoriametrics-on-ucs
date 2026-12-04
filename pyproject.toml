@@ -1,0 +1,12 @@
+[tool.ruff]
+target-version = "py311"
+output-format = "concise"
+line-length = 180
+
+[tool.ruff.format]
+quote-style = "single"
+
+[tool.ruff.lint.flake8-quotes]
+docstring-quotes = "double"
+multiline-quotes = "double"
+inline-quotes = "single"

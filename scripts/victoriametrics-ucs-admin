@@ -1,0 +1,69 @@
+#!/usr/bin/python3
+import json
+import os
+import secrets
+import sys
+import tempfile
+from pathlib import Path
+
+import yaml
+from univention.config_registry import ConfigRegistry
+
+ucr = ConfigRegistry()
+ucr.load()
+base = Path('/var/lib/victoriametrics-ucs')
+etc = Path('/etc/victoriametrics-ucs')
+
+
+def write(path, content, mode=0o600):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+        f.write(content.encode())
+        os.fchmod(f.fileno(), mode)
+    os.replace(f.name, path)
+
+
+def prepare():
+    for path in (base / 'credentials', base / 'config', base / 'migration', Path(ucr['victoriametrics/server/storage-path']), Path(ucr['victoriametrics/agent/queue-path'])):
+        path.mkdir(parents=True, exist_ok=True)
+
+    (base / 'credentials').chmod(0o700)
+    users = []
+    for name, paths in [
+        ('grafana-reader', ['/api/v1/(query|query_range|series|labels|label/[^/]+/values|metadata|status/buildinfo)', '/api/v1/status/tsdb']),
+        ('prometheus-writer', ['/api/v1/write']),
+    ]:
+        secret = base / 'credentials' / name
+        if not secret.exists():
+            write(secret, secrets.token_hex(32))
+        users.append({'username': name, 'password': secret.read_text(), 'url_map': [{'src_paths': paths, 'url_prefix': 'http://victoriametrics:8428'}]})
+
+    write(base / 'credentials/auth.yaml', yaml.safe_dump({'users': users}))
+    write(base / 'credentials/machine.secret', Path('/etc/machine.secret').read_text())
+    target = etc / 'targets.d/ucs.json'
+    if not target.exists():
+        write(target, '[{"targets": []}]', 0o644)
+
+    cfg = yaml.safe_load((etc / 'scrape.yaml').read_text())
+    files = sorted((etc / 'scrape.d').glob('*.yaml')) + sorted((etc / 'scrape.d').glob('*.yml'))
+    if (etc / 'scrape.local.yaml').exists():
+        files.append(etc / 'scrape.local.yaml')
+
+    for path in files:
+        extra = yaml.safe_load(path.read_text()) or {}
+        if set(extra) - {'scrape_configs'}:
+            raise ValueError(f'Unsupported keys in {path}')
+        cfg['scrape_configs'].extend(extra.get('scrape_configs', []))
+
+    names = [job['job_name'] for job in cfg['scrape_configs']]
+    if len(names) != len(set(names)):
+        raise ValueError('Duplicate scrape job names')
+
+    write(base / 'config/scrape.yaml', yaml.safe_dump(cfg))
+
+
+if sys.argv[1] == 'prepare':
+    prepare()
+elif sys.argv[1] == 'enabled':
+    sys.exit(0 if ucr.is_true('victoriametrics/' + sys.argv[2] + '/enabled') else 1)
+else:
+    sys.exit('Unknown command')

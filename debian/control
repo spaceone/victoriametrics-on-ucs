@@ -1,0 +1,26 @@
+Source: victoriametrics-on-ucs
+Section: univention
+Priority: optional
+Maintainer: Florian Best <best@univention.de>
+Build-Depends:
+ debhelper-compat (= 13),
+ univention-config-dev,
+ univention-join-dev,
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: victoriametrics-on-ucs
+Architecture: all
+Depends:
+ apache2,
+ curl,
+ docker-compose,
+ docker.io,
+ python3-univention,
+ python3-yaml,
+ univention-config,
+ univention-directory-listener,
+ univention-directory-manager-tools,
+ univention-join,
+ ${misc:Depends},
+Description: VictoriaMetrics container integration for UCS 5.2

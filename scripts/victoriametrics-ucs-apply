@@ -1,0 +1,34 @@
+#!/bin/sh
+set -eu
+ucr commit /opt/victoriametrics-ucs/compose.yaml /etc/victoriametrics-ucs/scrape.yaml /etc/apache2/conf-available/victoriametrics-ucs.conf
+
+/usr/lib/victoriametrics-on-ucs/victoriametrics-ucs-admin prepare
+/usr/bin/docker-compose -p victoriametrics-ucs -f /opt/victoriametrics-ucs/compose.yaml config -q
+
+a2enmod proxy proxy_http >/dev/null
+a2enconf victoriametrics-ucs >/dev/null
+apache2ctl configtest
+systemctl reload apache2
+
+[ "${1:-}" != --prepare-only ] || exit 0
+
+for component in server agent; do
+    unit=victoriametrics-ucs.service
+    [ "$component" != agent ] || unit=victoriametrics-ucs-agent.service
+    if [ "$(ucr get victoriametrics/$component/enabled)" = yes ]; then
+        systemctl enable "$unit"
+        systemctl restart "$unit"
+    else
+        systemctl disable --now "$unit"
+    fi
+done
+
+if [ "$(ucr get victoriametrics/backup/enabled)" = yes ]; then
+    systemctl enable --now victoriametrics-ucs-backup.timer
+else
+    systemctl disable --now victoriametrics-ucs-backup.timer
+fi
+
+if [ "$(ucr get victoriametrics/grafana/enabled)" = yes ]; then
+    victoriametrics-ucs-grafana install
+fi

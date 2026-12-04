@@ -1,0 +1,20 @@
+[Unit]
+Description=VictoriaMetrics agent on UCS
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/victoriametrics-ucs
+ExecCondition=/usr/lib/victoriametrics-on-ucs/victoriametrics-ucs-admin enabled agent
+ExecStartPre=/usr/lib/victoriametrics-on-ucs/victoriametrics-ucs-admin prepare
+ExecStartPre=/usr/bin/docker-compose -p victoriametrics-ucs config -q
+ExecStart=/usr/bin/docker-compose -p victoriametrics-ucs up -d --no-deps vmagent
+ExecStop=/usr/bin/docker-compose -p victoriametrics-ucs stop vmagent
+TimeoutStartSec=1200
+TimeoutStopSec=120
+
+[Install]
+WantedBy=multi-user.target

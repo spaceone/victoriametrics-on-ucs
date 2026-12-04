@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ]; then
+    systemctl stop victoriametrics-ucs-backup.timer victoriametrics-ucs-agent.service victoriametrics-ucs.service || true
+    a2disconf victoriametrics-ucs >/dev/null 2>&1 || true
+    systemctl reload apache2 || true
+fi
+#DEBHELPER#
+exit 0

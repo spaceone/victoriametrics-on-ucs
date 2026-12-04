@@ -1,0 +1,4 @@
+/etc/victoriametrics-ucs/scrape.d
+/etc/victoriametrics-ucs/targets.d
+/opt/victoriametrics-ucs
+/var/lib/victoriametrics-ucs

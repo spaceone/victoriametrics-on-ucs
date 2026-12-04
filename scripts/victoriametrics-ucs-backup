@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+storage=$(ucr get victoriametrics/server/storage-path)
+destination=$(ucr get victoriametrics/backup/destination)
+version=$(ucr get victoriametrics/tools/version)
+port=$(ucr get victoriametrics/server/port)
+[ -n "$destination" ] && [ -n "$storage" ]
+mkdir -p "$destination"
+chmod 700 "$destination"
+exec flock /var/lib/victoriametrics-ucs/backup.lock docker run --rm --network=host \
+    -v "$storage:/storage:ro" -v "$destination:/backup" \
+    "victoriametrics/vmbackup:$version" -storageDataPath=/storage \
+    "-snapshot.createURL=http://127.0.0.1:$port/snapshot/create" -dst=fs:///backup

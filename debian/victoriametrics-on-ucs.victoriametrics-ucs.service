@@ -1,0 +1,20 @@
+[Unit]
+Description=VictoriaMetrics server on UCS
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/victoriametrics-ucs
+ExecCondition=/usr/lib/victoriametrics-on-ucs/victoriametrics-ucs-admin enabled server
+ExecStartPre=/usr/lib/victoriametrics-on-ucs/victoriametrics-ucs-admin prepare
+ExecStartPre=/usr/bin/docker-compose -p victoriametrics-ucs config -q
+ExecStart=/usr/bin/docker-compose -p victoriametrics-ucs up -d --no-deps victoriametrics vmauth
+ExecStop=/usr/bin/docker-compose -p victoriametrics-ucs stop victoriametrics vmauth
+TimeoutStartSec=1200
+TimeoutStopSec=120
+
+[Install]
+WantedBy=multi-user.target

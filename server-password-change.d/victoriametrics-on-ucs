@@ -1,0 +1,7 @@
+#!/bin/sh
+set -e
+[ "${1:-}" = postchange ] || exit 0
+/usr/lib/victoriametrics-on-ucs/victoriametrics-ucs-admin prepare
+if systemctl is-active --quiet victoriametrics-ucs-agent.service; then
+    systemctl restart victoriametrics-ucs-agent.service
+fi

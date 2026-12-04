@@ -1,0 +1,8 @@
+listener/victoriametrics-targets.py usr/lib/univention-directory-listener/system/
+scripts/victoriametrics-ucs-admin usr/lib/victoriametrics-on-ucs/
+scripts/victoriametrics-ucs-apply usr/sbin/
+scripts/victoriametrics-ucs-backup usr/sbin/
+scripts/victoriametrics-ucs-grafana usr/sbin/
+scripts/victoriametrics-ucs-migrate usr/sbin/
+scripts/victoriametrics-ucs-restore usr/sbin/
+server-password-change.d/victoriametrics-on-ucs usr/lib/univention-server/server_password_change.d/

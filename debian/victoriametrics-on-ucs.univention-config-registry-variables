@@ -1,0 +1,137 @@
+[victoriametrics/server/enabled]
+Description[en]=Enable database
+Description[de]=Datenbank aktivieren
+Categories=service-victoriametrics
+Type=bool
+
+[victoriametrics/server/image]
+Description[en]=Database image
+Description[de]=Datenbank-Image
+Categories=service-victoriametrics
+Type=str
+
+[victoriametrics/server/port]
+Description[en]=Local database port
+Description[de]=Lokaler Datenbankport
+Categories=service-victoriametrics
+Type=int
+
+[victoriametrics/server/retention]
+Description[en]=Retention in months
+Description[de]=Aufbewahrung in Monaten
+Categories=service-victoriametrics
+Type=int
+
+[victoriametrics/server/storage-path]
+Description[en]=Storage directory
+Description[de]=Datenverzeichnis
+Categories=service-victoriametrics
+Type=str
+
+[victoriametrics/server/dedup-interval]
+Description[en]=Deduplication interval
+Description[de]=Deduplizierungsintervall
+Categories=service-victoriametrics
+Type=str
+
+[victoriametrics/agent/enabled]
+Description[en]=Enable collector
+Description[de]=Collector aktivieren
+Categories=service-victoriametrics
+Type=bool
+
+[victoriametrics/agent/image]
+Description[en]=Collector image
+Description[de]=Collector-Image
+Categories=service-victoriametrics
+Type=str
+
+[victoriametrics/agent/port]
+Description[en]=Local collector port
+Description[de]=Lokaler Collector-Port
+Categories=service-victoriametrics
+Type=int
+
+[victoriametrics/agent/scrape-interval]
+Description[en]=Scrape interval
+Description[de]=Abfrageintervall
+Categories=service-victoriametrics
+Type=str
+
+[victoriametrics/agent/remote-write-url]
+Description[en]=Remote write URL
+Description[de]=Remote-Write-URL
+Categories=service-victoriametrics
+Type=str
+
+[victoriametrics/agent/discovery/ldap]
+Description[en]=Enable LDAP discovery
+Description[de]=LDAP-Erkennung aktivieren
+Categories=service-victoriametrics
+Type=bool
+
+[victoriametrics/agent/queue-path]
+Description[en]=Queue directory
+Description[de]=Warteschlangenverzeichnis
+Categories=service-victoriametrics
+Type=str
+
+[victoriametrics/agent/queue-max-size]
+Description[en]=Queue size limit
+Description[de]=Warteschlangenlimit
+Categories=service-victoriametrics
+Type=str
+
+[victoriametrics/auth/image]
+Description[en]=Authentication image
+Description[de]=Authentifizierungs-Image
+Categories=service-victoriametrics
+Type=str
+
+[victoriametrics/auth/port]
+Description[en]=Local authentication port
+Description[de]=Lokaler Authentifizierungsport
+Categories=service-victoriametrics
+Type=int
+
+[victoriametrics/apache/enabled]
+Description[en]=Enable HTTPS proxy
+Description[de]=HTTPS-Proxy aktivieren
+Categories=service-victoriametrics
+Type=bool
+
+[victoriametrics/grafana/enabled]
+Description[en]=Enable provisioning on apply
+Description[de]=Provisionierung beim Apply aktivieren
+Categories=service-victoriametrics
+Type=bool
+
+[victoriametrics/grafana/datasource-name]
+Description[en]=Datasource name
+Description[de]=Datenquellenname
+Categories=service-victoriametrics
+Type=str
+
+[victoriametrics/grafana/datasource-uid]
+Description[en]=Datasource UID
+Description[de]=Datenquellen-UID
+Categories=service-victoriametrics
+Type=str
+
+[victoriametrics/backup/enabled]
+Description[en]=Enable scheduled backup
+Description[de]=Geplante Sicherung aktivieren
+Categories=service-victoriametrics
+Type=bool
+
+[victoriametrics/backup/destination]
+Description[en]=Backup directory
+Description[de]=Sicherungsverzeichnis
+Categories=service-victoriametrics
+Type=str
+
+[victoriametrics/tools/version]
+Description[en]=Utility image version
+Description[de]=Version der Werkzeug-Images
+Categories=service-victoriametrics
+Type=str
